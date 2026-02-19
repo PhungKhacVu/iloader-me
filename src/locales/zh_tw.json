@@ -29,7 +29,7 @@
     "certificates": "憑證",
     "app_ids": "App ID",
     "devices": "裝置",
-    "active_device": "使用中：{{name}}",
+    "active_device": "使用中：{{name}}{{version}}",
     "select_device": "選擇裝置",
     "installers": "安裝器",
     "choose_build": "選擇版本",

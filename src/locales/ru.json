@@ -31,7 +31,7 @@
     "certificates": "Сертификаты",
     "app_ids": "ID приложений",
     "devices": "Устройства",
-    "active_device": "Активно: {{name}}",
+    "active_device": "Активно: {{name}}{{version}}",
     "select_device": "Выберите устройство",
     "installers": "Установщики",
     "choose_build": "Выберите сборку",

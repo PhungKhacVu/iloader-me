@@ -274,7 +274,12 @@ function App() {
               <p className="section-label">{t("app.devices")}</p>
               <span className="section-hint">
                 {selectedDevice
-                  ? t("app.active_device", { name: selectedDevice.name })
+                  ? t("app.active_device", {
+                      name: selectedDevice.name,
+                      version: selectedDevice.iosVersion
+                        ? ` (iOS ${selectedDevice.iosVersion})`
+                        : "",
+                    })
                   : t("app.select_device")}
               </span>
             </div>

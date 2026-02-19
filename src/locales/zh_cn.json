@@ -29,7 +29,7 @@
     "certificates": "证书",
     "app_ids": "App ID",
     "devices": "设备",
-    "active_device": "当前设备：{{name}}",
+    "active_device": "当前设备：{{name}}{{version}}",
     "select_device": "选择设备",
     "installers": "安装器",
     "choose_build": "选择版本",
