@@ -25,3 +25,4 @@ dist-ssr
 .zsign_cache
 keys
 *.mobileprovision
+package-lock.json
