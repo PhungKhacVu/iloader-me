@@ -155,6 +155,8 @@ pub async fn install_sidestore_operation(
 }
 
 pub async fn download(url: impl AsRef<str>, dest: &PathBuf) -> Result<(), String> {
+    use tokio::io::AsyncWriteExt;
+
     let response = reqwest::get(url.as_ref())
         .await
         .map_err(|e| e.to_string())?;
@@ -165,10 +167,21 @@ pub async fn download(url: impl AsRef<str>, dest: &PathBuf) -> Result<(), String
         ));
     }
 
-    let bytes = response.bytes().await.map_err(|e| e.to_string())?;
-    tokio::fs::write(dest, &bytes)
+    let mut file = tokio::fs::File::create(dest)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| format!("Failed to create file: {}", e))?;
+
+    let mut stream = response.bytes_stream();
+    use futures::StreamExt;
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|e| format!("Failed to read download stream: {}", e))?;
+        file.write_all(&chunk)
+            .await
+            .map_err(|e| format!("Failed to write to file: {}", e))?;
+    }
+    file.flush()
+        .await
+        .map_err(|e| format!("Failed to flush file: {}", e))?;
 
     Ok(())
 }

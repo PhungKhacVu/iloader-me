@@ -31,7 +31,7 @@
     "certificates": "Certificates",
     "app_ids": "App IDs",
     "devices": "Devices",
-    "active_device": "Active: {{name}}",
+    "active_device": "Active: {{name}}{{version}}",
     "select_device": "Select a device",
     "installers": "Installers",
     "choose_build": "Choose a build",

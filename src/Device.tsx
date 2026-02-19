@@ -9,6 +9,7 @@ export type DeviceInfo = {
   id: number;
   uuid: string;
   connectionType: "USB" | "Network" | "Unknown";
+  iosVersion: string | null;
 };
 
 export const Device = ({
@@ -90,6 +91,7 @@ export const Device = ({
                 <span className="device-name">{device.name}</span>
                 <span className="device-connection">
                   {device.connectionType}
+                  {device.iosVersion && ` · iOS ${device.iosVersion}`}
                 </span>
               </div>
               {isActive && (

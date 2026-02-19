@@ -31,7 +31,7 @@
     "certificates": "Chứng chỉ",
     "app_ids": "Các ID ứng dụng",
     "devices": "Các thiết bị",
-    "active_device": "Đang hoạt đông: {{name}}",
+    "active_device": "Đang hoạt động: {{name}}{{version}}",
     "select_device": "Hãy chọn thiết bị",
     "installers": "Công cụ tải ứng dụng",
     "choose_build": "Chọn một bản",

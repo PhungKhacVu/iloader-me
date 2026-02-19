@@ -8,6 +8,7 @@ use idevice::{
 };
 use serde::{Deserialize, Serialize};
 use tauri::State;
+use tracing::warn;
 
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -16,20 +17,21 @@ pub struct DeviceInfo {
     pub id: u32,
     pub uuid: String,
     pub connection_type: String,
+    pub ios_version: Option<String>,
 }
 
 pub type DeviceInfoMutex = Mutex<Option<DeviceInfo>>;
 
 #[tauri::command]
 pub async fn list_devices() -> Result<Vec<DeviceInfo>, String> {
-    let usbmuxd = UsbmuxdConnection::default().await;
-    if usbmuxd.is_err() {
-        eprintln!("Failed to connect to usbmuxd: {:?}", usbmuxd.err());
-        return Err("Failed to connect to usbmuxd".to_string());
-    }
-    let mut usbmuxd = usbmuxd.unwrap();
+    let mut usbmuxd = UsbmuxdConnection::default()
+        .await
+        .map_err(|e| format!("Failed to connect to usbmuxd: {}", e))?;
 
-    let devs = usbmuxd.get_devices().await.unwrap();
+    let devs = usbmuxd
+        .get_devices()
+        .await
+        .map_err(|e| format!("Failed to get devices: {}", e))?;
     if devs.is_empty() {
         return Ok(vec![]);
     }
@@ -49,12 +51,13 @@ pub async fn list_devices() -> Result<Vec<DeviceInfo>, String> {
             let mut lockdown_client = match LockdownClient::connect(&provider).await {
                 Ok(l) => l,
                 Err(e) => {
-                    eprintln!("Unable to connect to lockdown: {e:?}");
+                    warn!("Unable to connect to lockdown: {e:?}");
                     return DeviceInfo {
                         connection_type,
                         name: String::from("Unknown Device"),
                         id: device_uid,
                         uuid: d.udid.clone(),
+                        ios_version: None,
                     };
                 }
             };
@@ -62,16 +65,22 @@ pub async fn list_devices() -> Result<Vec<DeviceInfo>, String> {
             let device_name = lockdown_client
                 .get_value(Some("DeviceName"), None)
                 .await
-                .expect("Failed to get device name")
-                .as_string()
-                .expect("Failed to convert device name to string")
-                .to_string();
+                .ok()
+                .and_then(|v| v.as_string().map(|s| s.to_string()))
+                .unwrap_or_else(|| "Unknown Device".to_string());
+
+            let ios_version = lockdown_client
+                .get_value(Some("ProductVersion"), None)
+                .await
+                .ok()
+                .and_then(|v| v.as_string().map(|s| s.to_string()));
 
             DeviceInfo {
                 name: device_name,
                 id: device_uid,
                 uuid: d.udid.clone(),
                 connection_type,
+                ios_version,
             }
         })
         .collect();
