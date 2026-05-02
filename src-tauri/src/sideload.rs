@@ -91,7 +91,6 @@ pub async fn install_sidestore_operation(
 ) -> Result<(), String> {
     let op = Operation::new("install_sidestore".to_string(), &window);
     op.start("download")?;
-    // TODO: Cache & check version to avoid re-downloading
     let (filename, url) = if live_container {
         if nightly {
             ("LiveContainerSideStore-Nightly.ipa", "https://github.com/LiveContainer/LiveContainer/releases/download/nightly/LiveContainer+SideStore.ipa")
@@ -110,11 +109,16 @@ pub async fn install_sidestore_operation(
         )
     };
 
-    let dest = handle
+    let cache_dir = handle
         .path()
-        .temp_dir()
-        .map_err(|e| format!("Failed to get temp dir: {:?}", e))?
-        .join(filename);
+        .app_cache_dir()
+        .map_err(|e| format!("Failed to get cache dir: {:?}", e))?;
+
+    tokio::fs::create_dir_all(&cache_dir)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let dest = cache_dir.join(filename);
     op.fail_if_err("download", download(url, &dest).await)?;
     op.move_on("download", "install")?;
     let device = {
@@ -155,9 +159,27 @@ pub async fn install_sidestore_operation(
 }
 
 pub async fn download(url: impl AsRef<str>, dest: &PathBuf) -> Result<(), String> {
-    let response = reqwest::get(url.as_ref())
-        .await
-        .map_err(|e| e.to_string())?;
+    let etag_path = dest.with_extension(format!(
+        "{}.etag",
+        dest.extension()
+            .and_then(|s| s.to_str())
+            .unwrap_or("ipa")
+    ));
+
+    let mut request = reqwest::Client::new().get(url.as_ref());
+
+    if dest.exists() && etag_path.exists() {
+        if let Ok(etag) = tokio::fs::read_to_string(&etag_path).await {
+            request = request.header(reqwest::header::IF_NONE_MATCH, etag.trim());
+        }
+    }
+
+    let response = request.send().await.map_err(|e| e.to_string())?;
+
+    if response.status() == reqwest::StatusCode::NOT_MODIFIED {
+        return Ok(());
+    }
+
     if !response.status().is_success() {
         return Err(format!(
             "Failed to download file: HTTP {}",
@@ -165,10 +187,24 @@ pub async fn download(url: impl AsRef<str>, dest: &PathBuf) -> Result<(), String
         ));
     }
 
+    let etag = response
+        .headers()
+        .get(reqwest::header::ETAG)
+        .and_then(|h| h.to_str().ok())
+        .map(|s| s.to_string());
+
     let bytes = response.bytes().await.map_err(|e| e.to_string())?;
     tokio::fs::write(dest, &bytes)
         .await
         .map_err(|e| e.to_string())?;
+
+    if let Some(etag) = etag {
+        tokio::fs::write(etag_path, etag)
+            .await
+            .map_err(|e| e.to_string())?;
+    } else if etag_path.exists() {
+        let _ = tokio::fs::remove_file(etag_path).await;
+    }
 
     Ok(())
 }
